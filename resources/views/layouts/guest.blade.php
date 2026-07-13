@@ -9,23 +9,23 @@
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&family=plus-jakarta-sans:500,600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <div class="min-h-screen relative overflow-hidden flex items-center justify-center p-6 lg:p-12 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950">
-            <div class="pointer-events-none absolute -top-32 -right-24 w-[36rem] h-[36rem] rounded-full bg-emerald-400/20 blur-3xl"></div>
-            <div class="pointer-events-none absolute -bottom-40 -left-32 w-[36rem] h-[36rem] rounded-full bg-teal-300/10 blur-3xl"></div>
-            <div class="pointer-events-none absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_70%)] bg-[conic-gradient(from_120deg,rgba(255,255,255,0.05),transparent_40%,rgba(255,255,255,0.05))]"></div>
+        <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#063b2e_0%,#0a5c45_42%,#1b5d20_100%)] p-6 lg:p-12">
+            <div class="pointer-events-none absolute -top-32 -right-24 h-[36rem] w-[36rem] rounded-full bg-yellow-300/20 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-40 -left-32 h-[36rem] w-[36rem] rounded-full bg-emerald-300/20 blur-3xl"></div>
+            <div class="pointer-events-none absolute inset-0 bg-[conic-gradient(from_120deg,rgba(255,255,255,0.05),transparent_40%,rgba(255,255,255,0.05))] [mask-image:radial-gradient(circle_at_center,black,transparent_70%)]"></div>
 
             <div class="relative z-10 w-full max-w-md">
-                <div class="bg-zinc-900/60 backdrop-blur-xl border border-white/10 ring-1 ring-emerald-300/20 shadow-[0_20px_60px_-15px_rgba(0,0,0,.6)] rounded-2xl p-6 md:p-8">
-                    <div class="h-1 w-20 bg-gradient-to-r from-emerald-400 to-green-300 rounded-full mb-5"></div>
+                <div class="rounded-2xl border border-white/10 bg-zinc-950/55 p-6 shadow-[0_20px_60px_-15px_rgba(0,0,0,.6)] ring-1 ring-yellow-300/20 backdrop-blur-xl md:p-8">
+                    <div class="mb-5 h-1 w-20 rounded-full bg-gradient-to-r from-yellow-300 via-amber-300 to-emerald-300"></div>
                     {{ $slot }}
                 </div>
-                <p class="mt-6 text-center text-sm text-emerald-100/60">© {{ date('Y') }} {{ config('app.name', 'Sistem Gudang') }}</p>
+                <p class="mt-6 text-center text-sm text-emerald-50/70">&copy; {{ date('Y') }} {{ config('app.name', 'Sistem Gudang') }}</p>
             </div>
         </div>
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -44,7 +44,7 @@
                         showCancelButton: true,
                         confirmButtonText: 'Ya, Logout',
                         cancelButtonText: 'Batal',
-                        confirmButtonColor: '#10B981',
+                        confirmButtonColor: '#059669',
                         cancelButtonColor: '#6b7280',
                         reverseButtons: true
                     }).then((result) => {

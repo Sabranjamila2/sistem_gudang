@@ -36,8 +36,9 @@ class UserController extends Controller
      */
     public function create()
     {
-        // Tampilkan view 'users.create'
-        return view('users.create');
+        return view('users.create', [
+            'availableRoles' => auth()->user()->allowedManagedRoles(),
+        ]);
     }
 
     /**
@@ -45,10 +46,7 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
-        // Tentukan peran yang diizinkan untuk actor saat ini
-        $allowedRoles = auth()->user()->role === 'admin'
-            ? ['admin','petugas','manajer']
-            : ['petugas'];
+        $allowedRoles = auth()->user()->allowedManagedRoles();
 
         // Validasi data yang masuk
         $request->validate([
@@ -65,7 +63,7 @@ class UserController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password), // Enkripsi password
             // Pastikan manajer hanya bisa membuat 'petugas'
-            'role' => auth()->user()->role === 'admin' ? $request->role : 'petugas',
+            'role' => auth()->user()->role === User::ROLE_ADMIN ? $request->role : User::ROLE_STAFF,
         ]);
 
         // Redirect kembali ke halaman index user dengan pesan sukses
@@ -85,8 +83,12 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        // Tampilkan view 'users.edit' dan kirim data user yang mau diedit
-        return view('users.edit', compact('user'));
+        $this->ensureManageableTarget($user);
+
+        return view('users.edit', [
+            'user' => $user,
+            'availableRoles' => auth()->user()->allowedManagedRoles(),
+        ]);
     }
 
     /**
@@ -94,14 +96,8 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
-        // Jika actor bukan admin, larang edit user non-petugas
-        if (auth()->user()->role !== 'admin' && $user->role !== 'petugas') {
-            abort(403);
-        }
-
-        $allowedRoles = auth()->user()->role === 'admin'
-            ? ['admin','petugas','manajer']
-            : ['petugas'];
+        $this->ensureManageableTarget($user);
+        $allowedRoles = auth()->user()->allowedManagedRoles();
 
         // Validasi data
         $request->validate([
@@ -116,7 +112,7 @@ class UserController extends Controller
         $data = [
             'name' => $request->name,
             'email' => $request->email,
-            'role' => auth()->user()->role === 'admin' ? $request->role : 'petugas',
+            'role' => auth()->user()->role === User::ROLE_ADMIN ? $request->role : User::ROLE_STAFF,
         ];
 
         // Jika user mengisi password baru, update passwordnya
@@ -135,14 +131,18 @@ class UserController extends Controller
      */
     public function destroy(User $user)
     {
-        // Jika actor bukan admin, larang hapus user non-petugas (termasuk admin & manajer)
-        if (auth()->user()->role !== 'admin' && $user->role !== 'petugas') {
-            abort(403);
-        }
+        $this->ensureManageableTarget($user);
 
         // Hapus user
         $user->delete();
 
         return redirect()->route('users.index')->with('success', 'User berhasil dihapus!');
+    }
+
+    private function ensureManageableTarget(User $user): void
+    {
+        if (! auth()->user()->canManageUser($user)) {
+            abort(403);
+        }
     }
 }

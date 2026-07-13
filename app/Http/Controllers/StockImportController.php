@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Imports\ItemsImport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 class StockImportController extends Controller
@@ -25,7 +24,7 @@ class StockImportController extends Controller
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480'],
         ]);
 
-        $import = new ItemsImport();
+        $import = new ItemsImport(auth()->id());
         Excel::import($import, $request->file('file'));
 
         $summary = [
@@ -40,4 +39,3 @@ class StockImportController extends Controller
                      ->with('failures', $import->failures());
     }
 }
-

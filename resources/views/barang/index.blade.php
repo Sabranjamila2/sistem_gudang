@@ -24,13 +24,12 @@
                         <form method="GET" class="flex flex-wrap items-end gap-2">
                             <div>
                                 <label class="block text-xs text-gray-500">Pencarian</label>
-                                <input type="text" name="q" value="{{ request('q') }}" placeholder="Nama/Kategori" class="mt-1 block w-64 rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm">
+                                <input type="text" name="q" value="{{ request('q') }}" placeholder="Kode/Nama/Kategori" class="mt-1 block w-64 rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm">
                             </div>
                             <div>
                                 <label class="block text-xs text-gray-500">Kategori</label>
                                 <select name="category" class="mt-1 block w-48 rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm">
                                     <option value="">Semua</option>
-                                    <option value="__none__" {{ request('category')==='__none__' ? 'selected' : '' }}>Tanpa Kategori</option>
                                     @isset($categories)
                                         @foreach ($categories as $cat)
                                             <option value="{{ $cat }}" {{ request('category')===$cat ? 'selected' : '' }}>{{ $cat }}</option>
@@ -71,6 +70,7 @@
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kode</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Barang</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stok</th>
@@ -88,6 +88,7 @@
                             <tbody class="bg-white divide-y divide-gray-200">
                                 @forelse ($barangs as $barang)
                                     <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-700">{{ $barang->kode_barang }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap">{{ $barang->nama_barang }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap">{{ $barang->kategori ?: 'Tanpa Kategori' }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap">{{ $barang->stok }}</td>
@@ -119,12 +120,12 @@
                                                 <form action="{{ route('barang.destroy', $barang->id) }}" method="POST" class="inline">
                                                     @csrf
                                                     @method('DELETE')
-                                                <button type="submit" class="inline-flex items-center justify-center p-2 rounded-full bg-red-50 text-red-700 border border-red-200 hover:bg-red-100" title="Hapus" aria-label="Hapus" onclick="return confirm('Apakah Anda yakin ingin menghapus barang ini?')">
+                                                <button type="submit" class="inline-flex items-center justify-center p-2 rounded-full bg-red-50 text-red-700 border border-red-200 hover:bg-red-100" title="Arsipkan" aria-label="Arsipkan" onclick="return confirm('Barang akan diarsipkan agar histori stok tetap tersimpan. Lanjutkan?')">
                                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-red-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                                         <path d="M6 8a1 1 0 112 0v6a1 1 0 11-2 0V8zM12 8a1 1 0 112 0v6a1 1 0 11-2 0V8z" />
                                                         <path fill-rule="evenodd" d="M4 5a1 1 0 011-1h3a1 1 0 011-1h2a1 1 0 011 1h3a1 1 0 011 1v1H4V5zm1 3h10l-.8 8a2 2 0 01-2 1.8H7.8a2 2 0 01-2-1.8L5 8z" clip-rule="evenodd" />
                                                     </svg>
-                                                    <span class="sr-only">Hapus</span>
+                                                    <span class="sr-only">Arsipkan</span>
                                                 </button>
                                                 </form>
                                                 @endcan
@@ -151,7 +152,7 @@
                                         </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="px-6 py-4 whitespace-nowrap text-center text-gray-500">
+                                        <td colspan="7" class="px-6 py-4 whitespace-nowrap text-center text-gray-500">
                                             Data barang masih kosong.
                                         </td>
                                     </tr>

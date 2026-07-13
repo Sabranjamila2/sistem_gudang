@@ -31,14 +31,22 @@ class ReportController extends Controller
             ->count();
         $movementsToday = StockMovement::whereBetween('occurred_at', [$today, $today->clone()->endOfDay()])->count();
 
-        $lowStocks = Barang::whereColumn('stok', '<=', 'min_stock')->orderBy('stok')->paginate(10);
+        $lowStocks = Barang::whereColumn('stok', '<=', 'min_stock')
+            ->orderBy('stok')
+            ->paginate(10, ['*'], 'low_stock_page')
+            ->appends($request->except('low_stock_page'));
         $nearExpiries = Barang::whereNotNull('expiry_date')
             ->whereBetween('expiry_date', [$today->toDateString(), $today->clone()->addDays($nearDays)->toDateString()])
             ->orderBy('expiry_date')
-            ->paginate(10);
+            ->paginate(10, ['*'], 'near_expiry_page')
+            ->appends($request->except('near_expiry_page'));
+        $barangs = Barang::withTrashed()
+            ->orderBy('kode_barang')
+            ->orderBy('nama_barang')
+            ->get(['id', 'kode_barang', 'nama_barang', 'deleted_at']);
 
         return view('reports.index', compact(
-            'totalItems', 'lowStockCount', 'nearExpiryCount', 'movementsToday', 'lowStocks', 'nearExpiries', 'nearDays'
+            'totalItems', 'lowStockCount', 'nearExpiryCount', 'movementsToday', 'lowStocks', 'nearExpiries', 'nearDays', 'barangs'
         ));
     }
 
@@ -51,16 +59,26 @@ class ReportController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
-        $barang = Barang::findOrFail($request->barang_id);
+        $barang = Barang::withTrashed()->findOrFail($request->barang_id);
         $from = $request->filled('from') ? Carbon::parse($request->from)->startOfDay() : now()->startOfMonth();
         $to = $request->filled('to') ? Carbon::parse($request->to)->endOfDay() : now()->endOfDay();
 
-        $movements = StockMovement::where('barang_id', $barang->id)
-            ->whereBetween('occurred_at', [$from, $to])
-            ->orderBy('occurred_at')
-            ->paginate(20);
+        $movementQuery = StockMovement::where('barang_id', $barang->id)
+            ->whereBetween('occurred_at', [$from, $to]);
 
-        return view('reports.stock_card', compact('barang', 'movements', 'from', 'to'));
+        $summary = [
+            'total' => (clone $movementQuery)->count(),
+            'in' => (clone $movementQuery)->where('type', 'in')->count(),
+            'out' => (clone $movementQuery)->where('type', 'out')->count(),
+            'adjustment' => (clone $movementQuery)->where('type', 'adjustment')->count(),
+        ];
+
+        $movements = (clone $movementQuery)
+            ->orderBy('occurred_at')
+            ->paginate(20)
+            ->appends($request->query());
+
+        return view('reports.stock_card', compact('barang', 'movements', 'from', 'to', 'summary'));
     }
 
     public function movements(Request $request)
@@ -72,26 +90,38 @@ class ReportController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
-        $query = StockMovement::with(['barang', 'creator'])->orderByDesc('occurred_at');
+        $applyDateFilters = function ($query) use ($validated) {
+            if (!empty($validated['from'])) {
+                $from = Carbon::parse($validated['from'])->startOfDay();
+                $query->where('occurred_at', '>=', $from);
+            }
+            if (!empty($validated['to'])) {
+                $to = Carbon::parse($validated['to'])->endOfDay();
+                $query->where('occurred_at', '<=', $to);
+            }
 
-        // Filter by type: in, out, or both (both = no filter)
+            return $query;
+        };
+
+        $summaryQuery = $applyDateFilters(StockMovement::query());
+
+        $summary = [
+            'total' => (clone $summaryQuery)->count(),
+            'in' => (clone $summaryQuery)->where('type', 'in')->count(),
+            'out' => (clone $summaryQuery)->where('type', 'out')->count(),
+            'adjustment' => (clone $summaryQuery)->where('type', 'adjustment')->count(),
+        ];
+
+        $query = $applyDateFilters(StockMovement::with(['barang', 'creator']))
+            ->orderByDesc('occurred_at');
+
         if (!empty($validated['type']) && $validated['type'] !== 'both') {
             $query->where('type', $validated['type']);
         }
 
-        // Filter date range if provided
-        if (!empty($validated['from'])) {
-            $from = Carbon::parse($validated['from'])->startOfDay();
-            $query->where('occurred_at', '>=', $from);
-        }
-        if (!empty($validated['to'])) {
-            $to = Carbon::parse($validated['to'])->endOfDay();
-            $query->where('occurred_at', '<=', $to);
-        }
-
         $movements = $query->paginate(15)->appends($request->query());
 
-        return view('reports.movements', compact('movements'));
+        return view('reports.movements', compact('movements', 'summary'));
     }
     // Catatan: method export membutuhkan paket DomPDF & Laravel Excel terpasang.
     public function exportPdf(Request $request)

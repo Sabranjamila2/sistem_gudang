@@ -1,3 +1,46 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    :root {
+        --theme-primary-50: #ecfdf5;
+        --theme-primary-100: #d1fae5;
+        --theme-primary-300: #6ee7b7;
+        --theme-primary-500: #10b981;
+        --theme-primary-600: #059669;
+        --theme-primary-700: #047857;
+        --theme-accent-50: #fefce8;
+        --theme-accent-100: #fef3c7;
+        --theme-accent-300: #fcd34d;
+        --theme-accent-400: #fbbf24;
+        --theme-accent-500: #f59e0b;
+        --theme-ink-900: #172033;
+        --theme-ink-700: #334155;
+        --theme-line: rgba(16, 185, 129, 0.14);
+        --theme-surface: #ffffff;
+        --theme-surface-muted: #f8faf8;
+    }
+
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: "Plus Jakarta Sans", "Figtree", sans-serif;
+        color: var(--theme-ink-900);
+        background:
+            radial-gradient(circle at top left, rgba(16, 185, 129, 0.08), transparent 24%),
+            radial-gradient(circle at top right, rgba(245, 158, 11, 0.07), transparent 22%),
+            linear-gradient(180deg, #f8fbf8 0%, #f4f8f4 100%);
+    }
+
+    ::selection {
+        background: rgba(16, 185, 129, 0.18);
+        color: #14532d;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}

@@ -34,7 +34,9 @@ class MovementsExport implements FromCollection, WithHeadings, ShouldAutoSize
                 'Qty' => $m->quantity,
                 'Before' => $m->before_stock,
                 'After' => $m->after_stock,
+                'Expired Batch' => $m->incomingExpiryDate()?->format('Y-m-d') ?? '-',
                 'Referensi' => $m->reference,
+                'Catatan' => $m->displayNotes() ?? '-',
                 'Oleh' => $m->creator->name ?? '-',
             ];
         });
@@ -42,7 +44,6 @@ class MovementsExport implements FromCollection, WithHeadings, ShouldAutoSize
 
     public function headings(): array
     {
-        return ['Waktu', 'Barang', 'Jenis', 'Qty', 'Before', 'After', 'Referensi', 'Oleh'];
+        return ['Waktu', 'Barang', 'Jenis', 'Qty', 'Before', 'After', 'Expired Batch', 'Referensi', 'Catatan', 'Oleh'];
     }
 }
-

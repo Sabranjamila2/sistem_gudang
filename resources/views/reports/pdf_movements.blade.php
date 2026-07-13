@@ -9,7 +9,7 @@
         th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
         th { background: #f5f5f5; }
     </style>
-    </head>
+</head>
 <body>
     <h3>Laporan Pergerakan Stok ({{ $type === 'both' ? 'Masuk & Keluar' : strtoupper($type) }})</h3>
     <table>
@@ -19,7 +19,8 @@
                 <th>Barang</th>
                 <th>Jenis</th>
                 <th>Qty</th>
-                <th>Before → After</th>
+                <th>Before -> After</th>
+                <th>Expired Batch</th>
                 <th>Referensi</th>
                 <th>Oleh</th>
             </tr>
@@ -31,15 +32,15 @@
                 <td>{{ $m->barang->nama_barang ?? '-' }}</td>
                 <td>{{ $m->type }}</td>
                 <td>{{ $m->quantity }}</td>
-                <td>{{ $m->before_stock }} → {{ $m->after_stock }}</td>
+                <td>{{ $m->before_stock }} -> {{ $m->after_stock }}</td>
+                <td>{{ $m->incomingExpiryDate()?->format('d M Y') ?: '-' }}</td>
                 <td>{{ $m->reference ?: '-' }}</td>
                 <td>{{ $m->creator->name ?? '-' }}</td>
             </tr>
             @empty
-            <tr><td colspan="7" style="text-align:center">Tidak ada data</td></tr>
+            <tr><td colspan="8" style="text-align:center">Tidak ada data</td></tr>
             @endforelse
         </tbody>
     </table>
 </body>
 </html>
-

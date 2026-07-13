@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+        'base_url' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+        'catering_estimate_model' => env('OPENAI_CATERING_ESTIMATE_MODEL', 'gpt-5-mini'),
+    ],
+
 ];

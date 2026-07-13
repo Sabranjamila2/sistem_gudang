@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Barang;
-use Illuminate\Http\Request;
 use App\Models\StockMovement;
+use App\Support\BarangCategory;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
 // PASTIKAN 'extends Controller' ADA DI BAWAH INI
 class BarangController extends Controller
 {
@@ -32,7 +36,8 @@ class BarangController extends Controller
         if ($query) {
             $q->where(function ($w) use ($query) {
                 $w->where('nama_barang', 'like', "%{$query}%")
-                  ->orWhere('kategori', 'like', "%{$query}%");
+                    ->orWhere('kode_barang', 'like', "%{$query}%")
+                    ->orWhere('kategori', 'like', "%{$query}%");
             });
         }
 
@@ -56,12 +61,7 @@ class BarangController extends Controller
 
         $barangs = $q->latest()->paginate(10)->withQueryString();
 
-        $categories = Barang::select('kategori')
-            ->distinct()
-            ->orderBy('kategori')
-            ->pluck('kategori')
-            ->filter(function ($v) { return $v !== null && $v !== ''; })
-            ->values();
+        $categories = BarangCategory::options();
 
         return view('barang.index', compact('barangs', 'categories', 'nearDays'));
     }
@@ -71,7 +71,9 @@ class BarangController extends Controller
      */
     public function create()
     {
-        return view('barang.create');
+        $categories = BarangCategory::options();
+
+        return view('barang.create', compact('categories'));
     }
 
     /**
@@ -80,14 +82,35 @@ class BarangController extends Controller
     public function store(Request $request)
     {
         $validatedData = $request->validate([
+            'kode_barang' => ['required', 'string', 'max:50', Rule::unique('barangs', 'kode_barang')],
             'nama_barang' => 'required|string|max:100',
-            'kategori'    => 'nullable|string|max:50',
+            'kategori'    => ['required', 'string', Rule::in(BarangCategory::options())],
             'stok'        => 'required|integer|min:0',
+            'min_stock'   => 'required|integer|min:0',
             'satuan'      => 'nullable|string|max:20',
             'expiry_date' => 'nullable|date',
         ]);
 
-        Barang::create($validatedData);
+        $validatedData['kode_barang'] = strtoupper(trim($validatedData['kode_barang']));
+        $validatedData['kategori'] = BarangCategory::normalize($validatedData['kategori'], $validatedData['nama_barang']);
+
+        DB::transaction(function () use ($validatedData): void {
+            $barang = Barang::create($validatedData);
+
+            if ((int) $barang->stok > 0) {
+                StockMovement::create([
+                    'barang_id' => $barang->id,
+                    'type' => 'in',
+                    'quantity' => (int) $barang->stok,
+                    'before_stock' => 0,
+                    'after_stock' => (int) $barang->stok,
+                    'reference' => 'Buat Barang',
+                    'notes' => 'Saldo awal saat barang dibuat',
+                    'occurred_at' => now(),
+                    'created_by' => Auth::id(),
+                ]);
+            }
+        });
 
         return redirect()->route('barang.index')->with('success', 'Barang berhasil ditambahkan!');
     }
@@ -105,7 +128,9 @@ class BarangController extends Controller
      */
     public function edit(Barang $barang)
     {
-        return view('barang.edit', compact('barang'));
+        $categories = BarangCategory::options();
+
+        return view('barang.edit', compact('barang', 'categories'));
     }
 
     /**
@@ -114,31 +139,39 @@ class BarangController extends Controller
     public function update(Request $request, Barang $barang)
     {
         $validatedData = $request->validate([
+            'kode_barang' => ['required', 'string', 'max:50', Rule::unique('barangs', 'kode_barang')->ignore($barang->id)],
             'nama_barang' => 'required|string|max:100',
-            'kategori'    => 'nullable|string|max:50',
+            'kategori'    => ['required', 'string', Rule::in(BarangCategory::options())],
             'stok'        => 'required|integer|min:0',
+            'min_stock'   => 'required|integer|min:0',
             'satuan'      => 'nullable|string|max:20',
             'expiry_date' => 'nullable|date',
         ]);
 
-        $before = (int) $barang->stok;
-        $barang->update($validatedData);
-        $after = (int) $barang->stok;
+        $validatedData['kode_barang'] = strtoupper(trim($validatedData['kode_barang']));
+        $validatedData['kategori'] = BarangCategory::normalize($validatedData['kategori'], $validatedData['nama_barang']);
 
-        if ($after !== $before) {
-            $qty = abs($after - $before);
-            StockMovement::create([
-                'barang_id' => $barang->id,
-                'type' => 'adjustment',
-                'quantity' => $qty,
-                'before_stock' => $before,
-                'after_stock' => $after,
-                'reference' => 'Edit Barang',
-                'notes' => 'Penyesuaian stok via edit barang',
-                'occurred_at' => now(),
-                'created_by' => Auth::id(),
-            ]);
-        }
+        DB::transaction(function () use ($barang, $validatedData): void {
+            $lockedBarang = Barang::query()->lockForUpdate()->findOrFail($barang->id);
+            $before = (int) $lockedBarang->stok;
+
+            $lockedBarang->update($validatedData);
+            $after = (int) $lockedBarang->stok;
+
+            if ($after !== $before) {
+                StockMovement::create([
+                    'barang_id' => $lockedBarang->id,
+                    'type' => 'adjustment',
+                    'quantity' => abs($after - $before),
+                    'before_stock' => $before,
+                    'after_stock' => $after,
+                    'reference' => 'Edit Barang',
+                    'notes' => 'Penyesuaian stok via edit barang',
+                    'occurred_at' => now(),
+                    'created_by' => Auth::id(),
+                ]);
+            }
+        });
 
         return redirect()->route('barang.index')->with('success', 'Data barang berhasil diperbarui!');
     }
@@ -150,6 +183,6 @@ class BarangController extends Controller
     {
         $barang->delete();
 
-        return redirect()->route('barang.index')->with('success', 'Data barang berhasil dihapus!');
+        return redirect()->route('barang.index')->with('success', 'Barang berhasil diarsipkan tanpa menghapus histori stok.');
     }
 }

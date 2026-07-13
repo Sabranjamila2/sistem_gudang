@@ -44,11 +44,11 @@
                                         <td class="px-6 py-4 whitespace-nowrap">{{ $user->role }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                             @php $me = auth()->user(); @endphp
-                                            @if($me && ($me->role === 'admin' || $user->role === 'petugas'))
-                                                <a href="{{ route('users.edit', $user->id) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                                            @if($me && $me->canManageUser($user))
+                                                <a href="{{ route('users.edit', $user->id) }}" class="text-emerald-600 hover:text-emerald-800">Edit</a>
                                             @endif
 
-                                            @if($me && ($me->role === 'admin' || $user->role === 'petugas'))
+                                            @if($me && $me->canManageUser($user))
                                                 <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="inline-block ml-4">
                                                     @csrf
                                                     @method('DELETE')

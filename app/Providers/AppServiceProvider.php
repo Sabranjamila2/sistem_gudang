@@ -31,13 +31,10 @@ class AppServiceProvider extends ServiceProvider
 
         /**
          * Gate 'manage-users' (Manajemen User)
-         * Hanya user dengan role 'admin' yang boleh lolos.
+         * Admin dan manajer boleh mengelola pengguna dari panel internal.
          */
         Gate::define('manage-users', function (User $user) {
-            // Admin dan Manajer boleh mengelola pengguna.
-            // Batasan spesifik (mis. manajer hanya boleh membuat petugas)
-            // di-handle di controller.
-            return in_array($user->role, ['admin', 'manajer']);
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_MANAGER], true);
         });
 
         /**
@@ -46,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
          * (Artinya, 'admin' dan 'petugas' boleh lolos)
          */
         Gate::define('manage-barang', function (User $user) {
-            return $user->role != 'manajer';
+            return $user->role !== User::ROLE_MANAGER;
         });
 
         /**
@@ -54,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
          * Hanya 'admin' dan 'manajer' yang boleh melihat/ekspor laporan.
          */
         Gate::define('view-reports', function (User $user) {
-            return in_array($user->role, ['admin', 'manajer']);
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_MANAGER], true);
         });
 
         /**
@@ -62,7 +59,15 @@ class AppServiceProvider extends ServiceProvider
          * Admin dan petugas gudang boleh melakukan transaksi stok.
          */
         Gate::define('manage-stock', function (User $user) {
-            return in_array($user->role, ['admin', 'petugas']);
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_STAFF], true);
+        });
+
+        /**
+         * Gate 'delete-stock-transactions' (Hapus transaksi stok)
+         * Hanya admin yang boleh menghapus transaksi stok.
+         */
+        Gate::define('delete-stock-transactions', function (User $user) {
+            return $user->role === User::ROLE_ADMIN;
         });
 
         /**
@@ -70,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
          * Admin, manajer, dan petugas boleh melihat jadwal.
          */
         Gate::define('view-catering', function (User $user) {
-            return in_array($user->role, ['admin', 'manajer', 'petugas']);
+            return in_array($user->role, User::ROLES, true);
         });
 
         /**
@@ -78,15 +83,40 @@ class AppServiceProvider extends ServiceProvider
          * Admin dan manajer boleh membuat/mengubah/menghapus jadwal.
          */
         Gate::define('manage-catering', function (User $user) {
-            return in_array($user->role, ['admin', 'manajer']);
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_MANAGER], true);
         });
 
         /**
          * Gate 'estimate-catering' (Mengisi estimasi/kebutuhan bahan)
-         * Petugas gudang (dan role lain) boleh mengisi kebutuhan bahan.
+         * Admin dan petugas gudang boleh mengisi estimasi/realisasi bahan.
          */
         Gate::define('estimate-catering', function (User $user) {
-            return in_array($user->role, ['petugas', 'admin', 'manajer']);
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_STAFF], true);
+        });
+
+        /**
+         * Gate 'confirm-catering' (Konfirmasi pengurangan stok catering)
+         * Admin dan manajer boleh mengonfirmasi jadwal catering.
+         */
+        Gate::define('confirm-catering', function (User $user) {
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_MANAGER], true);
+        });
+
+        /**
+         * Gate 'view-purchase-requests' (Melihat purchase request)
+         * Semua role internal dapat melihat daftar purchase request/daftar belanja.
+         */
+        Gate::define('view-purchase-requests', function (User $user) {
+            return in_array($user->role, User::ROLES, true);
+        });
+
+        /**
+         * Gate 'manage-purchase-requests' (Membuat / mengubah status purchase request)
+         * Hanya admin dan manajer yang boleh membuat, mengubah status,
+         * dan melakukan approval purchase request.
+         */
+        Gate::define('manage-purchase-requests', function (User $user) {
+            return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_MANAGER], true);
         });
     }
 }

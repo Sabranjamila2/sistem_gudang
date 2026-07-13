@@ -1,61 +1,179 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Gudang
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistem Gudang adalah aplikasi Laravel 12 untuk pengelolaan persediaan internal. Aplikasi ini mencakup master barang, transaksi stok masuk/keluar, histori pergerakan stok, laporan PDF/Excel, manajemen user berbasis role, dan modul catering untuk jadwal serta pemakaian bahan.
 
-## About Laravel
+## Fitur Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Autentikasi login untuk pengguna internal.
+- Manajemen user dengan role `admin`, `manajer`, dan `petugas`.
+- Master barang dengan `kode_barang` unik, stok minimum, satuan, dan tanggal kedaluwarsa.
+- Transaksi stok masuk, stok keluar, dan penyesuaian stok dengan histori `stock_movements`.
+- Import data barang via Excel/CSV menggunakan `kode_barang` sebagai identifier stabil.
+- Laporan ringkasan stok, kartu stok, stok minimum, hampir kedaluwarsa, dan riwayat pergerakan.
+- Export laporan ke PDF dan Excel.
+- Modul catering untuk jadwal catering, estimasi bahan, dan pencatatan pemakaian bahan yang mengurangi stok.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Role User
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- `admin`: akses penuh ke user management, master barang, transaksi stok, laporan, dan modul catering.
+- `manajer`: akses laporan, melihat/mengelola jadwal catering, dan mengelola user internal dengan batasan hanya untuk petugas.
+- `petugas`: akses transaksi stok, master barang sesuai gate aplikasi, melihat jadwal catering, dan mencatat estimasi/pemakaian bahan.
 
-## Learning Laravel
+## Requirement
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- PHP 8.2+
+- Composer 2+
+- Node.js 20+ dan npm
+- MySQL/MariaDB atau SQLite
+- Ekstensi PHP umum Laravel: `pdo`, `pdo_mysql` atau `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo`, `intl`, `zip`
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Instalasi
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. Clone project lalu masuk ke folder proyek.
+2. Install dependency backend:
 
-## Laravel Sponsors
+```bash
+composer install
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+3. Install dependency frontend:
 
-### Premium Partners
+```bash
+npm install
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+4. Siapkan environment:
 
-## Contributing
+```bash
+copy .env.example .env
+php artisan key:generate
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+5. Sesuaikan konfigurasi database di file `.env`.
+6. Jalankan migration dan seeder demo:
 
-## Code of Conduct
+```bash
+php artisan migrate
+php artisan db:seed
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+7. Build asset frontend:
 
-## Security Vulnerabilities
+```bash
+npm run build
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Konfigurasi Environment
 
-## License
+Gunakan hanya `.env.example` sebagai template. File `.env` dan variasi file environment lain sengaja diabaikan oleh Git melalui `.gitignore` agar tidak ikut ter-commit atau terpaket.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Contoh konfigurasi MySQL untuk XAMPP:
+
+```env
+APP_NAME="Sistem Gudang"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=nama_database_anda
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Jika ingin setup cepat untuk pengujian lokal, Anda juga bisa menggunakan SQLite dengan membuat file `database/database.sqlite`.
+
+## Menjalankan Server
+
+Untuk mode development:
+
+```bash
+php artisan serve
+npm run dev
+```
+
+Atau gunakan script Composer bawaan:
+
+```bash
+composer run dev
+```
+
+## Migrasi dan Seeder
+
+- Migration utama mencakup tabel `users`, `barangs`, `stock_movements`, `jadwal_caterings`, dan `jadwal_catering_items`.
+- Migration tambahan terbaru menambahkan `kode_barang`, soft delete pada `barangs`, dan mengamankan foreign key histori agar penghapusan barang tidak menghapus data pergerakan.
+- Seeder demo membuat akun role utama, beberapa master barang, dan satu jadwal catering.
+
+## Akun Demo
+
+Seeder default membuat akun berikut:
+
+- `admin@sistem-gudang.test` / `password`
+- `manajer@sistem-gudang.test` / `password`
+- `petugas@sistem-gudang.test` / `password`
+
+Ganti password demo setelah deploy ke lingkungan selain local/demo.
+
+## Import Excel
+
+Import dilakukan dari menu `Transaksi Stok -> Impor Excel`.
+
+Header minimum yang didukung:
+
+```text
+kode_barang, name, category, unit, min_stock, current_stock, expiry_date
+```
+
+Catatan:
+
+- `kode_barang` wajib diisi dan dipakai sebagai kunci update data.
+- `current_stock` opsional. Jika diisi dan nilainya berubah, sistem akan membuat histori `adjustment`.
+- `expiry_date` harus berupa tanggal yang valid.
+
+## Laporan
+
+Menu `Laporan` menyediakan:
+
+- Ringkasan stok
+- Stok di bawah minimum
+- Barang mendekati kedaluwarsa
+- Kartu stok per barang
+- Riwayat pergerakan stok
+
+Laporan dapat diunduh ke PDF atau Excel dari halaman laporan.
+
+## Modul Catering
+
+Modul catering saat ini diaktifkan dan tersedia melalui menu `Jadwal Catering`.
+
+Alur singkat:
+
+1. Admin/manajer membuat jadwal catering.
+2. User yang memiliki akses estimasi mengisi kebutuhan bahan.
+3. Pemakaian bahan dicatat dari jadwal catering dan sistem otomatis mengurangi stok sekaligus membuat histori stok keluar.
+
+## Catatan Keamanan dan Packaging
+
+- Registrasi publik dinonaktifkan. Pembuatan user dilakukan dari panel manajemen user internal.
+- Barang yang dihapus dari UI akan diarsipkan dengan soft delete agar histori stok tetap terbaca.
+- Hindari memasukkan file `.env`, backup database, atau kredensial produksi ke paket final.
+
+## Testing
+
+Jalankan test dengan:
+
+```bash
+php artisan test
+```
+
+Feature test dasar mencakup:
+
+- akses register publik ditolak
+- pembuatan user oleh admin
+- pembatasan stok keluar
+- pencatatan histori movement
+- keamanan delete barang terhadap histori
+- import barang berbasis `kode_barang`
+- pembatasan akses sesuai role

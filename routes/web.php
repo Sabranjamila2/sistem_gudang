@@ -93,6 +93,15 @@ Route::middleware(['auth', 'no.cache'])->group(function () {
     });
     Route::middleware('can:view-purchase-requests')->group(function () {
         Route::get('purchase-requests', [PurchaseRequestController::class, 'index'])->name('purchase-requests.index');
+        Route::put('purchase-requests/{purchaseRequest}/costs', [PurchaseRequestController::class, 'updateCosts'])
+            ->whereNumber('purchaseRequest')
+            ->name('purchase-requests.costs.update');
+        Route::get('purchase-requests/{purchaseRequest}/export/pdf', [PurchaseRequestController::class, 'exportPdf'])
+            ->whereNumber('purchaseRequest')
+            ->name('purchase-requests.export.pdf');
+        Route::get('purchase-requests/{purchaseRequest}/export/excel', [PurchaseRequestController::class, 'exportExcel'])
+            ->whereNumber('purchaseRequest')
+            ->name('purchase-requests.export.excel');
         Route::get('purchase-requests/{purchaseRequest}', [PurchaseRequestController::class, 'show'])
             ->whereNumber('purchaseRequest')
             ->name('purchase-requests.show');

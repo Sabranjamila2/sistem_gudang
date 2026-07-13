@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\PurchaseRequestExport;
 use App\Models\JadwalCatering;
 use App\Models\PurchaseRequest;
 use App\Models\Barang;
 use App\Models\StockMovement;
 use App\Services\CateringMaterialRecapService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
@@ -15,12 +17,13 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PurchaseRequestController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('can:view-purchase-requests')->only(['index', 'show']);
+        $this->middleware('can:view-purchase-requests')->only(['index', 'show', 'updateCosts', 'exportPdf', 'exportExcel']);
         $this->middleware('can:manage-purchase-requests')->only(['create', 'store', 'storeFromCatering', 'update']);
     }
 
@@ -77,7 +80,30 @@ class PurchaseRequestController extends Controller
             'purchaseRequest' => $purchaseRequest,
             'statuses' => PurchaseRequest::STATUSES,
             'supportsQtyReceived' => Schema::hasColumn('purchase_request_items', 'qty_received'),
+            'supportsPricing' => $this->supportsPricing(),
         ]);
+    }
+
+    public function exportPdf(PurchaseRequest $purchaseRequest)
+    {
+        $purchaseRequest->load(['requester:id,name', 'jadwalCatering:id,tanggal,sesi,lokasi_pengiriman', 'items.barang']);
+        $groupedItems = $this->groupPurchaseRequestItemsByCategory($purchaseRequest);
+        $filename = $this->exportFilename($purchaseRequest, 'pdf');
+
+        return Pdf::loadView('purchase-requests.pdf', [
+            'purchaseRequest' => $purchaseRequest,
+            'groupedItems' => $groupedItems,
+        ])->setPaper('a4', 'landscape')->download($filename);
+    }
+
+    public function exportExcel(PurchaseRequest $purchaseRequest)
+    {
+        $purchaseRequest->load(['items.barang']);
+
+        return Excel::download(
+            new PurchaseRequestExport($purchaseRequest),
+            $this->exportFilename($purchaseRequest, 'xlsx'),
+        );
     }
 
     public function create()
@@ -91,6 +117,7 @@ class PurchaseRequestController extends Controller
         return view('purchase-requests.create', [
             'barangs' => $barangs,
             'supportsManualItems' => $supportsManualItems,
+            'supportsPricing' => $this->supportsPricing(),
         ]);
     }
 
@@ -104,11 +131,14 @@ class PurchaseRequestController extends Controller
             'items.*.barang_id' => ['nullable', Rule::exists('barangs', 'id')->whereNull('deleted_at')],
             'items.*.nama_barang_manual' => ['nullable', 'string', 'max:150'],
             'items.*.qty_requested' => ['required', 'integer', 'min:1'],
+            'items.*.estimated_unit_price' => ['nullable', 'numeric', 'min:0'],
+            'items.*.actual_unit_price' => ['nullable', 'numeric', 'min:0'],
             'items.*.satuan' => ['nullable', 'string', 'max:30'],
             'items.*.reason' => ['nullable', 'string', 'max:255'],
         ]);
 
         $supportsManualItems = Schema::hasColumn('purchase_request_items', 'nama_barang_manual');
+        $supportsPricing = $this->supportsPricing();
 
         $items = collect($validated['items'])
             ->map(function (array $item): array {
@@ -119,6 +149,8 @@ class PurchaseRequestController extends Controller
                     'barang_id' => $barangId !== null && $barangId !== '' ? (int) $barangId : null,
                     'nama_barang_manual' => $manualName !== '' ? $manualName : null,
                     'qty_requested' => (int) $item['qty_requested'],
+                    'estimated_unit_price' => $this->nullableDecimal($item['estimated_unit_price'] ?? null),
+                    'actual_unit_price' => $this->nullableDecimal($item['actual_unit_price'] ?? null),
                     'satuan' => trim((string) ($item['satuan'] ?? '')) ?: null,
                     'reason' => trim((string) ($item['reason'] ?? '')) ?: null,
                 ];
@@ -143,7 +175,7 @@ class PurchaseRequestController extends Controller
             ->get()
             ->keyBy('id');
 
-        $purchaseRequest = DB::transaction(function () use ($validated, $items, $barangById, $supportsManualItems): PurchaseRequest {
+        $purchaseRequest = DB::transaction(function () use ($validated, $items, $barangById, $supportsManualItems, $supportsPricing): PurchaseRequest {
             $purchaseRequest = PurchaseRequest::create([
                 'jadwal_catering_id' => null,
                 'requested_by' => Auth::id(),
@@ -176,6 +208,11 @@ class PurchaseRequestController extends Controller
 
                 if ($supportsManualItems) {
                     $itemData['nama_barang_manual'] = $item['barang_id'] === null ? $item['nama_barang_manual'] : null;
+                }
+
+                if ($supportsPricing) {
+                    $itemData['estimated_unit_price'] = $item['estimated_unit_price'];
+                    $itemData['actual_unit_price'] = $item['actual_unit_price'];
                 }
 
                 $purchaseRequest->items()->create($itemData);
@@ -320,6 +357,37 @@ class PurchaseRequestController extends Controller
                 : 'Status purchase request berhasil diperbarui.');
     }
 
+    public function updateCosts(Request $request, PurchaseRequest $purchaseRequest)
+    {
+        if (! $this->supportsPricing()) {
+            throw ValidationException::withMessages([
+                'prices' => 'Database belum mendukung kolom harga. Jalankan migration terlebih dahulu.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'estimated_unit_prices' => ['nullable', 'array'],
+            'estimated_unit_prices.*' => ['nullable', 'numeric', 'min:0'],
+            'actual_unit_prices' => ['nullable', 'array'],
+            'actual_unit_prices.*' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $purchaseRequest->loadMissing('items');
+
+        DB::transaction(function () use ($purchaseRequest, $validated): void {
+            foreach ($purchaseRequest->items as $item) {
+                $item->update([
+                    'estimated_unit_price' => $this->nullableDecimal($validated['estimated_unit_prices'][$item->id] ?? null),
+                    'actual_unit_price' => $this->nullableDecimal($validated['actual_unit_prices'][$item->id] ?? null),
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('purchase-requests.show', $purchaseRequest)
+            ->with('success', 'Harga estimasi dan harga sebenarnya berhasil disimpan.');
+    }
+
     private function receivePurchaseRequestStock(PurchaseRequest $purchaseRequest): void
     {
         $purchaseRequest->loadMissing('items');
@@ -363,6 +431,35 @@ class PurchaseRequestController extends Controller
                 'created_by' => Auth::id(),
             ]);
         }
+    }
+
+    private function groupPurchaseRequestItemsByCategory(PurchaseRequest $purchaseRequest): Collection
+    {
+        return $purchaseRequest->items
+            ->sortBy(fn ($item) => [$item->barang?->kategori ?: 'Manual / Tanpa Kategori', $item->itemName()])
+            ->groupBy(fn ($item) => $item->barang?->kategori ?: 'Manual / Tanpa Kategori');
+    }
+
+    private function exportFilename(PurchaseRequest $purchaseRequest, string $extension): string
+    {
+        $number = preg_replace('/[^A-Za-z0-9\-]/', '-', (string) ($purchaseRequest->nomor_pr ?: 'PO-'.$purchaseRequest->id));
+
+        return strtolower($number).'.'.$extension;
+    }
+
+    private function supportsPricing(): bool
+    {
+        return Schema::hasColumn('purchase_request_items', 'estimated_unit_price')
+            && Schema::hasColumn('purchase_request_items', 'actual_unit_price');
+    }
+
+    private function nullableDecimal(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return number_format((float) $value, 2, '.', '');
     }
 
     private function storeReceivedQuantities(PurchaseRequest $purchaseRequest, array $receivedQuantities): void

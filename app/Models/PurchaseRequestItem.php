@@ -18,9 +18,16 @@ class PurchaseRequestItem extends Model
         'qty_shortage',
         'qty_requested',
         'qty_received',
+        'estimated_unit_price',
+        'actual_unit_price',
         'satuan',
         'reason',
         'notes',
+    ];
+
+    protected $casts = [
+        'estimated_unit_price' => 'decimal:2',
+        'actual_unit_price' => 'decimal:2',
     ];
 
     public function purchaseRequest()

@@ -26,6 +26,9 @@
                 @if ($supportsManualItems)
                     Barang yang belum ada di master juga bisa ditulis manual.
                 @endif
+                @if (! $supportsPricing)
+                    <div class="mt-1 text-amber-700">Input harga belum aktif karena migration harga belum dijalankan.</div>
+                @endif
             </div>
 
             <div class="overflow-hidden bg-white shadow-sm sm:rounded-lg">
@@ -54,7 +57,7 @@
 
                     @php
                         $oldItems = old('items', [
-                            ['barang_id' => '', 'nama_barang_manual' => '', 'qty_requested' => 1, 'satuan' => '', 'reason' => '']
+                            ['barang_id' => '', 'nama_barang_manual' => '', 'qty_requested' => 1, 'estimated_unit_price' => '', 'actual_unit_price' => '', 'satuan' => '', 'reason' => '']
                         ]);
                     @endphp
 
@@ -62,7 +65,7 @@
                         x-data="{
                             rows: @js(array_values($oldItems)),
                             addRow() {
-                                this.rows.push({ barang_id: '', nama_barang_manual: '', qty_requested: 1, satuan: '', reason: '' });
+                                this.rows.push({ barang_id: '', nama_barang_manual: '', qty_requested: 1, estimated_unit_price: '', actual_unit_price: '', satuan: '', reason: '' });
                             },
                             removeRow(index) {
                                 if (this.rows.length > 1) this.rows.splice(index, 1);
@@ -117,6 +120,16 @@
                                         <label class="block text-xs font-medium text-gray-600">Alasan</label>
                                         <input type="text" x-model="row.reason" :name="`items[${index}][reason]`" maxlength="255" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm" placeholder="Opsional">
                                     </div>
+                                    @if ($supportsPricing)
+                                        <div class="lg:col-span-2">
+                                            <label class="block text-xs font-medium text-gray-600">Harga Estimasi</label>
+                                            <input type="number" min="0" step="0.01" x-model="row.estimated_unit_price" :name="`items[${index}][estimated_unit_price]`" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm" placeholder="Opsional">
+                                        </div>
+                                        <div class="lg:col-span-2">
+                                            <label class="block text-xs font-medium text-gray-600">Harga Sebenarnya</label>
+                                            <input type="number" min="0" step="0.01" x-model="row.actual_unit_price" :name="`items[${index}][actual_unit_price]`" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm" placeholder="Opsional">
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </template>

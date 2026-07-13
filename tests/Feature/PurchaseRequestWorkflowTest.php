@@ -376,6 +376,8 @@ test('manager can create manual purchase order', function () {
             [
                 'barang_id' => $barang->id,
                 'qty_requested' => 10,
+                'estimated_unit_price' => 12000,
+                'actual_unit_price' => '',
                 'satuan' => '',
                 'reason' => 'Restock',
             ],
@@ -405,6 +407,8 @@ test('manager can create manual purchase order', function () {
         'qty_available' => 4,
         'qty_shortage' => 10,
         'qty_requested' => 10,
+        'estimated_unit_price' => 12000,
+        'actual_unit_price' => null,
         'satuan' => 'Kg',
     ]);
     $this->assertDatabaseHas('purchase_request_items', [
@@ -432,6 +436,52 @@ test('petugas cannot create manual purchase order', function () {
         ->assertForbidden();
 
     expect(PurchaseRequest::count())->toBe(0);
+});
+
+test('petugas can update purchase request estimated and actual prices', function () {
+    $petugas = User::factory()->create(['role' => User::ROLE_STAFF]);
+    $barang = Barang::create([
+        'kode_barang' => 'BRG-PR-COST-001',
+        'nama_barang' => 'Telur Ayam',
+        'kategori' => 'Daging & Lauk',
+        'stok' => 5,
+        'min_stock' => 1,
+        'satuan' => 'Butir',
+    ]);
+    $purchaseRequest = PurchaseRequest::create([
+        'nomor_pr' => 'PO-TEST-COST-001',
+        'status' => PurchaseRequest::STATUS_OPEN,
+        'source_context' => PurchaseRequest::SOURCE_MANUAL,
+        'judul' => 'PO Harga Test',
+        'total_items' => 1,
+        'total_shortage_qty' => 10,
+    ]);
+    $item = PurchaseRequestItem::create([
+        'purchase_request_id' => $purchaseRequest->id,
+        'barang_id' => $barang->id,
+        'qty_required' => 10,
+        'qty_available' => 5,
+        'qty_shortage' => 10,
+        'qty_requested' => 10,
+        'satuan' => 'Butir',
+    ]);
+
+    $this->actingAs($petugas)
+        ->put(route('purchase-requests.costs.update', $purchaseRequest), [
+            'estimated_unit_prices' => [
+                $item->id => 2500,
+            ],
+            'actual_unit_prices' => [
+                $item->id => 2750,
+            ],
+        ])
+        ->assertRedirect(route('purchase-requests.show', $purchaseRequest));
+
+    $this->assertDatabaseHas('purchase_request_items', [
+        'id' => $item->id,
+        'estimated_unit_price' => 2500,
+        'actual_unit_price' => 2750,
+    ]);
 });
 
 test('cancelled purchase request cannot be reopened when another replacement PR already exists', function () {
@@ -632,4 +682,44 @@ test('manager can view purchase request index', function () {
         ->get(route('purchase-requests.index'))
         ->assertOk()
         ->assertSee('Purchase Request Visibility Test');
+});
+
+test('manager can export purchase request as pdf and excel', function () {
+    $manager = User::factory()->create(['role' => User::ROLE_MANAGER]);
+    $barang = Barang::create([
+        'kode_barang' => 'BRG-PR-EXPORT-001',
+        'nama_barang' => 'Beras Premium',
+        'kategori' => 'Groceries',
+        'stok' => 10,
+        'min_stock' => 1,
+        'satuan' => 'Kg',
+    ]);
+    $purchaseRequest = PurchaseRequest::create([
+        'nomor_pr' => 'PO-TEST-EXPORT-001',
+        'status' => PurchaseRequest::STATUS_OPEN,
+        'source_context' => PurchaseRequest::SOURCE_MANUAL,
+        'judul' => 'PO Export Test',
+        'total_items' => 1,
+        'total_shortage_qty' => 5,
+    ]);
+    PurchaseRequestItem::create([
+        'purchase_request_id' => $purchaseRequest->id,
+        'barang_id' => $barang->id,
+        'qty_required' => 5,
+        'qty_available' => 10,
+        'qty_shortage' => 5,
+        'qty_requested' => 5,
+        'satuan' => 'Kg',
+        'reason' => 'Belanja mingguan',
+    ]);
+
+    $this->actingAs($manager)
+        ->get(route('purchase-requests.export.pdf', $purchaseRequest))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
+    $this->actingAs($manager)
+        ->get(route('purchase-requests.export.excel', $purchaseRequest))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 });

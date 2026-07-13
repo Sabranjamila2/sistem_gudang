@@ -31,6 +31,13 @@
             'completed' => 'Purchase request dianggap selesai dan histori siap dipakai untuk monitoring.',
             'cancelled' => 'Purchase request dibatalkan dan tidak dilanjutkan.',
         ];
+        $money = static fn ($value) => $value !== null && $value !== '' ? 'Rp ' . number_format((float) $value, 0, ',', '.') : '-';
+        $estimatedTotal = $supportsPricing
+            ? $purchaseRequest->items->sum(fn ($item) => $item->estimated_unit_price !== null ? (float) $item->estimated_unit_price * (int) $item->qty_requested : 0)
+            : 0;
+        $actualTotal = $supportsPricing
+            ? $purchaseRequest->items->sum(fn ($item) => $item->actual_unit_price !== null ? (float) $item->actual_unit_price * (int) ($item->qty_received ?? $item->qty_requested) : 0)
+            : 0;
     @endphp
 
     <div class="py-12">
@@ -120,6 +127,12 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <a href="{{ route('purchase-requests.index') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 hover:bg-gray-50">
                                 Kembali
+                            </a>
+                            <a href="{{ route('purchase-requests.export.pdf', $purchaseRequest) }}" class="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-red-700 hover:bg-red-100">
+                                Download PDF
+                            </a>
+                            <a href="{{ route('purchase-requests.export.excel', $purchaseRequest) }}" class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-emerald-700 hover:bg-emerald-100">
+                                Download Excel
                             </a>
                             @if ($purchaseRequest->jadwalCatering)
                                 <a href="{{ route('jadwal-catering.show', $purchaseRequest->jadwalCatering) }}" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-sky-700 hover:bg-sky-100">
@@ -245,6 +258,78 @@
 
             <div class="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                 <div class="border-b border-gray-200 px-6 py-4">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-900">Harga PO</h3>
+                            <p class="text-sm text-gray-500">Harga estimasi dan harga sebenarnya bersifat opsional. Petugas gudang juga bisa mengisi bagian ini.</p>
+                        </div>
+                        @if ($supportsPricing)
+                            <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                                <div class="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3">
+                                    <div class="text-xs font-semibold uppercase tracking-widest text-emerald-700">Total Estimasi</div>
+                                    <div class="mt-1 font-bold text-emerald-900">{{ $money($estimatedTotal) }}</div>
+                                </div>
+                                <div class="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3">
+                                    <div class="text-xs font-semibold uppercase tracking-widest text-sky-700">Total Aktual</div>
+                                    <div class="mt-1 font-bold text-sky-900">{{ $money($actualTotal) }}</div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                <div class="p-6">
+                    @if ($supportsPricing)
+                        <form action="{{ route('purchase-requests.costs.update', $purchaseRequest) }}" method="POST" class="space-y-4">
+                            @csrf
+                            @method('PUT')
+                            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Barang</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Qty</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Harga Estimasi</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Harga Sebenarnya</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-200 bg-white">
+                                        @foreach ($purchaseRequest->items as $item)
+                                            <tr>
+                                                <td class="px-4 py-3 align-top text-sm text-gray-900">
+                                                    <div class="font-medium">{{ $item->itemLabel() }}</div>
+                                                    <div class="text-xs text-gray-500">{{ $item->barang?->kategori ?: 'Manual / Tanpa Kategori' }}</div>
+                                                </td>
+                                                <td class="px-4 py-3 align-top text-sm text-gray-700">
+                                                    {{ $item->qty_requested }}{{ $item->satuan ? ' ' . $item->satuan : '' }}
+                                                    @if ($supportsQtyReceived && $item->qty_received !== null)
+                                                        <div class="text-xs text-gray-500">Diterima: {{ $item->qty_received }}{{ $item->satuan ? ' ' . $item->satuan : '' }}</div>
+                                                    @endif
+                                                </td>
+                                                <td class="px-4 py-3 align-top">
+                                                    <input type="number" min="0" step="0.01" name="estimated_unit_prices[{{ $item->id }}]" value="{{ old('estimated_unit_prices.'.$item->id, $item->estimated_unit_price) }}" class="block w-40 rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm" placeholder="Kosongkan">
+                                                </td>
+                                                <td class="px-4 py-3 align-top">
+                                                    <input type="number" min="0" step="0.01" name="actual_unit_prices[{{ $item->id }}]" value="{{ old('actual_unit_prices.'.$item->id, $item->actual_unit_price) }}" class="block w-40 rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm" placeholder="Kosongkan">
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button type="submit" class="inline-flex items-center rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-emerald-700">
+                                Simpan Harga
+                            </button>
+                        </form>
+                    @else
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                            Input harga belum aktif karena migration database harga belum dijalankan.
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                <div class="border-b border-gray-200 px-6 py-4">
                     <h3 class="text-base font-semibold text-gray-900">Daftar Barang Yang Diminta</h3>
                     <p class="text-sm text-gray-500">Snapshot bahan yang kurang saat purchase request dibuat.</p>
                 </div>
@@ -260,6 +345,10 @@
                                     <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Diminta</th>
                                     @if ($supportsQtyReceived)
                                         <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Diterima</th>
+                                    @endif
+                                    @if ($supportsPricing)
+                                        <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Harga Est.</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Harga Aktual</th>
                                     @endif
                                     <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Alasan</th>
                                 </tr>
@@ -284,6 +373,20 @@
                                                 {{ $item->qty_received !== null ? $item->qty_received : '-' }}{{ $item->qty_received !== null && $item->satuan ? ' ' . $item->satuan : '' }}
                                             </td>
                                         @endif
+                                        @if ($supportsPricing)
+                                            <td class="px-4 py-3 align-top text-sm text-gray-700">
+                                                <div>{{ $money($item->estimated_unit_price) }}</div>
+                                                @if ($item->estimated_unit_price !== null)
+                                                    <div class="text-xs text-gray-500">Total: {{ $money((float) $item->estimated_unit_price * (int) $item->qty_requested) }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="px-4 py-3 align-top text-sm text-gray-700">
+                                                <div>{{ $money($item->actual_unit_price) }}</div>
+                                                @if ($item->actual_unit_price !== null)
+                                                    <div class="text-xs text-gray-500">Total: {{ $money((float) $item->actual_unit_price * (int) ($item->qty_received ?? $item->qty_requested)) }}</div>
+                                                @endif
+                                            </td>
+                                        @endif
                                         <td class="px-4 py-3 align-top text-sm text-gray-700">
                                             <div>{{ $item->reason ?: '-' }}</div>
                                             @if ($item->notes)
@@ -293,7 +396,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ $supportsQtyReceived ? 7 : 6 }}" class="px-4 py-8 text-center text-sm text-gray-500">
+                                        <td colspan="{{ 6 + ($supportsQtyReceived ? 1 : 0) + ($supportsPricing ? 2 : 0) }}" class="px-4 py-8 text-center text-sm text-gray-500">
                                             Tidak ada item purchase request.
                                         </td>
                                     </tr>
